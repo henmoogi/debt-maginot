@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>기업 부채 마지노선 - 빌려서 산 건물, 어디까지 버티나</title>
+<meta name="description" content="본업 현금을 믿고 빌려 부동산을 산 회사가 본업 현금 감소, 금리 상승, 만기 때 부동산 값 하락 중 어디까지 버티는지 숫자로 보는 무료 학습용 계산기.">
+<meta property="og:title" content="기업 부채 마지노선 - 빌려서 산 건물, 어디까지 버티나">
+<meta property="og:description" content="본업 현금이 몇 % 줄면, 금리가 몇 %p 오르면, 만기에 건물 값이 몇 % 떨어지면 원리금을 못 갚게 되는지 세 가지 선과 연도별 현금흐름으로 보여 줘요.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://henmoogi.github.io/debt-maginot/">
+<meta property="og:image" content="https://henmoogi.github.io/debt-maginot/og-image.png">
+<meta property="og:locale" content="ko_KR">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* layout: 마지노선 세 칸 → 지금 숫자 한 줄 → 입력(회사·부동산 두 단, 자세히 접힘) → 금리×현금 격자 → 접힌 표 두 개 → 숫자 넣는 법·가정·안내 */
+:root{
+  --bg:#F1F3F6; --surface:#FFFFFF; --ink:#16202A; --muted:#566170; --line:#D7DCE3; --soft:#E8ECF1;
+  --accent:#2F3E8F; --accent-soft:#E2E6F5; --hit-bg:#2F3E8F; --hit-fg:#FFFFFF; --link:#2556A8; --err:#9A3412;
+  --font-body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --font-num:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11151B; --surface:#1A2029; --ink:#E5E9EF; --muted:#9CA6B4; --line:#2D3541; --soft:#222A35;
+    --accent:#9AABF2; --accent-soft:#263055; --hit-bg:#8C9EEE; --hit-fg:#0D1220; --link:#8DB4F0; --err:#F0A070;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11151B; --surface:#1A2029; --ink:#E5E9EF; --muted:#9CA6B4; --line:#2D3541; --soft:#222A35;
+  --accent:#9AABF2; --accent-soft:#263055; --hit-bg:#8C9EEE; --hit-fg:#0D1220; --link:#8DB4F0; --err:#F0A070;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 48px}
+.wrap{max-width:1000px;margin:0 auto;display:grid;gap:22px}
+.wrap>*,.cols>*,.lines>*{min-width:0}
+h1{font-size:clamp(24px,5vw,30px);line-height:1.25;margin:0;letter-spacing:-.02em;text-wrap:balance}
+.lede{margin:6px 0 0;color:var(--muted);max-width:66ch}
+h2{font-size:17px;margin:0 0 10px;letter-spacing:-.01em;text-wrap:balance}
+a{color:var(--link)}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* 마지노선 세 칸 */
+.lines{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.lines{grid-template-columns:1fr}}
+.line{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px 14px;display:grid;gap:4px;align-content:start}
+.line .q{font-size:13px;font-weight:600;color:var(--muted)}
+.line .big{font-family:var(--font-num);font-size:clamp(26px,5vw,32px);font-weight:600;line-height:1.15;color:var(--accent)}
+.line .big small{font-family:var(--font-body);font-size:15px;font-weight:600;color:var(--ink);margin-left:4px}
+.line .then{font-size:14px}
+.line .sub{font-size:12.5px;color:var(--muted);line-height:1.5}
+
+/* 지금 숫자 */
+.now{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px;background:var(--soft);border-radius:10px;padding:10px 14px}
+.now span{white-space:nowrap}
+.now b{font-family:var(--font-num);font-weight:600}
+
+/* 입력 */
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+@media (max-width:780px){.cols{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
+.panel h3{font-size:14px;margin:0;color:var(--muted);letter-spacing:.02em}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:10px;align-items:center}
+.row label{font-size:14px}
+.row small{display:block;font-size:12px;color:var(--muted);line-height:1.45}
+@media (max-width:560px){.row{grid-template-columns:1fr;gap:6px}}
+.unit{display:flex;gap:6px;align-items:center}
+.unit .u{font-size:13px;color:var(--muted);white-space:nowrap;min-width:1.6em}
+input[type=text]{width:100%;font:inherit;font-family:var(--font-num);font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px;text-align:right;min-width:0}
+input::placeholder{color:var(--muted);font-family:var(--font-body);font-size:13px}
+input:focus,button:focus-visible,summary:focus-visible{outline:2px solid var(--link);outline-offset:1px}
+.calc{display:block;font-size:12px;color:var(--accent);font-variant-numeric:tabular-nums}
+details.more,details.tbl{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:2px 16px}
+details.more>summary,details.tbl>summary{cursor:pointer;font-size:14px;font-weight:600;padding-block:12px}
+details.more[open],details.tbl[open]{padding-bottom:14px}
+details.more[open]>summary{margin-bottom:4px}
+details.more .inner{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px}
+@media (max-width:780px){details.more .inner{grid-template-columns:1fr}}
+.ratenote{font-size:12.5px;color:var(--muted);margin:0;max-width:80ch}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer}
+
+/* 격자 */
+.gridbox,.flowbox{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:10px}
+/* 현금흐름 추정표: 연도가 가로, 항목이 세로. 좁으면 표만 옆으로 밀고 항목 이름은 고정 */
+.flow th,.flow td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.flow thead th{font-size:12.5px;color:var(--muted);font-weight:600}
+.flow th:first-child{text-align:left;position:sticky;left:0;background:var(--surface);font-weight:500}
+.flow thead th:first-child{font-weight:600}
+.flow td{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.flow tr.sum th,.flow tr.sum td{font-weight:700;border-top:2px solid var(--line)}
+.flow tr.sub th,.flow tr.sub td{color:var(--muted);font-size:13px}
+.flow td.neg{color:var(--accent);font-weight:700}
+@media (max-width:560px){.flow th,.flow td{padding:8px 5px;font-size:13px}.flow .wide{display:none}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:14px;width:100%}
+.grid th,.grid td{padding:8px 10px;text-align:center;border:1px solid var(--line)}
+.grid thead th{background:var(--soft);font-weight:600;font-size:13px;white-space:nowrap}
+.grid tbody th{background:var(--soft);font-weight:600;font-size:13px;white-space:nowrap;text-align:left}
+.grid td{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.grid td.hit{background:var(--hit-bg);color:var(--hit-fg);font-weight:600}
+.grid td.base{outline:2px solid var(--accent);outline-offset:-3px}
+.grid .narrow{display:none}
+@media (max-width:560px){.grid th,.grid td{padding:8px 4px;font-size:13px}.grid .wide{display:none}.grid .narrow{display:inline}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--muted);align-items:center}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.legend i.h{background:var(--hit-bg)} .legend i.b{border:2px solid var(--accent)}
+
+/* 접힌 표 */
+details.tbl[open]>summary{margin-bottom:2px}
+.list th,.list td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.list th:first-child,.list td:first-child{text-align:left}
+.list thead th{font-size:12.5px;color:var(--muted);font-weight:600}
+.list td{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.list td.short{font-weight:700;color:var(--accent)}
+.list tr.end td{border-top:2px solid var(--line);font-family:var(--font-body)}
+.tnote{font-size:12.5px;color:var(--muted);margin:10px 0 0}
+
+/* 아래 안내 */
+.notes{font-size:13px;color:var(--muted);margin:0;padding-left:1.2em;display:grid;gap:5px;max-width:84ch}
+.foot{font-size:12px;color:var(--muted);display:grid;gap:4px}
+[hidden]{display:none!important}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+img{max-width:100%}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>기업 부채 마지노선</h1>
+    <p class="lede">본업에서 버는 현금을 믿고 돈을 빌려 부동산을 사면 어디까지 버틸 수 있을까요? 본업 현금이 줄 때, 금리가 오를 때, 만기에 부동산 값이 떨어질 때의 선을 하나씩 숫자로 봅니다. 처음 숫자는 가상 회사 예시입니다. 아래 7칸에 우리 회사 숫자를 넣으면 바로 바뀝니다. 학습용 계산이며 투자·대출·신용 판단이 아닙니다.</p>
+  </header>
+
+  <section aria-label="마지노선">
+    <p class="sr" id="srSum" aria-live="polite"></p>
+    <div class="lines">
+      <div class="line">
+        <span class="q">① 본업 현금이 줄어들면</span>
+        <span class="big" id="l1">-</span>
+        <span class="then" id="l1then"></span>
+        <span class="sub" id="l1sub"></span>
+      </div>
+      <div class="line">
+        <span class="q">② 금리가 오르면</span>
+        <span class="big" id="l2">-</span>
+        <span class="then" id="l2then"></span>
+        <span class="sub" id="l2sub"></span>
+      </div>
+      <div class="line">
+        <span class="q">③ 만기 때 부동산 값이 떨어지면</span>
+        <span class="big" id="l3">-</span>
+        <span class="then" id="l3then"></span>
+        <span class="sub" id="l3sub"></span>
+      </div>
+    </div>
+  </section>
+
+  <div class="now" id="now" aria-label="지금 숫자"></div>
+
+  <section aria-label="입력" style="display:grid;gap:14px">
+    <div class="cols">
+      <div class="panel">
+        <h3>회사</h3>
+        <div class="row">
+          <label for="cash">회사가 1년에 남기는 현금<small>이자 내기 전 금액. <a href="#howH">넣는 법</a></small></label>
+          <div class="unit"><input type="text" id="cash" inputmode="decimal" data-num autocomplete="off"><span class="u">억 원</span></div>
+        </div>
+        <div class="row">
+          <label for="debt">지금 빚 잔액(부동산 사기 전)<span class="calc" id="debtOut"></span></label>
+          <div class="unit"><input type="text" id="debt" inputmode="decimal" data-num autocomplete="off"><span class="u">억 원</span></div>
+        </div>
+        <div class="row">
+          <label for="debtRate">지금 빚 금리<small>평균, 연</small></label>
+          <div class="unit"><input type="text" id="debtRate" inputmode="decimal" data-num autocomplete="off"><span class="u">%</span></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>새로 사는 부동산</h3>
+        <div class="row">
+          <label for="price">부동산 값<small>매입가</small></label>
+          <div class="unit"><input type="text" id="price" inputmode="decimal" data-num autocomplete="off"><span class="u">억 원</span></div>
+        </div>
+        <div class="row">
+          <label for="ltv">대출 비율<small>부동산 값 중 빌리는 몫</small><span class="calc" id="ltvOut"></span></label>
+          <div class="unit"><input type="text" id="ltv" inputmode="decimal" data-num autocomplete="off"><span class="u">%</span></div>
+        </div>
+        <div class="row">
+          <label for="loanRate">새 대출 금리<small>연</small></label>
+          <div class="unit"><input type="text" id="loanRate" inputmode="decimal" data-num autocomplete="off"><span class="u">%</span></div>
+        </div>
+        <div class="row">
+          <label for="rent">부동산이 벌어 주는 돈(1년)<small>임대료 순수입, 사옥이면 아끼는 임차료</small><span class="calc" id="rentOut"></span></label>
+          <div class="unit"><input type="text" id="rent" inputmode="decimal" data-num autocomplete="off"><span class="u">억 원</span></div>
+        </div>
+      </div>
+    </div>
+
+    <details class="more" id="moreBox">
+      <summary>자세히 (만기·상환 방식·기준 배수 등)</summary>
+      <div class="inner">
+        <div class="row">
+          <label for="term">새 대출 만기<small>이 기간을 해마다 계산</small></label>
+          <div class="unit"><input type="text" id="term" inputmode="numeric" data-num autocomplete="off"><span class="u">년</span></div>
+        </div>
+        <div class="row">
+          <label for="amort">원금 나눠 갚는 기간<small>0이면 만기에 한 번에. 20이면 20년 원리금균등으로 갚다가 만기에 남은 원금을 다시 빌림</small></label>
+          <div class="unit"><input type="text" id="amort" inputmode="numeric" data-num autocomplete="off"><span class="u">년</span></div>
+        </div>
+        <div class="row">
+          <label for="debtRepay">지금 빚의 1년 원금 상환<small>약정대로 해마다 갚는 원금. 나머지는 만기마다 같은 조건으로 다시 빌린다고 봄</small></label>
+          <div class="unit"><input type="text" id="debtRepay" inputmode="decimal" data-num autocomplete="off"><span class="u">억 원</span></div>
+        </div>
+        <div class="row">
+          <label for="ltvT">만기 때 은행이 인정하는 대출 비율<small>비워 두면 처음 대출 비율과 같음</small></label>
+          <div class="unit"><input type="text" id="ltvT" inputmode="decimal" data-num autocomplete="off" placeholder="처음과 같음"><span class="u">%</span></div>
+        </div>
+        <div class="row">
+          <label for="keep">부동산 사고 남은 회사 현금<small>만기 때 모자라는 돈을 메우는 데 더함</small></label>
+          <div class="unit"><input type="text" id="keep" inputmode="decimal" data-num autocomplete="off"><span class="u">억 원</span></div>
+        </div>
+        <div class="row">
+          <label for="line">기준 배수<small>1.0배 = 번 돈과 갚을 돈이 같음. 은행 약정 배수로 바꿔 볼 수 있음</small></label>
+          <div class="unit"><input type="text" id="line" inputmode="decimal" data-num autocomplete="off"><span class="u">배</span></div>
+        </div>
+      </div>
+    </details>
+
+    <p class="ratenote">금리 처음 값 4.6%: 은행 신규 대출 평균금리 연 4.64%(예금은행 신규취급액 기준, 2026년 10월, 한국은행 2026-11-26 발표). 참고로 회사채 3년 금리는 AA- 4.33%, BBB- 10.17%(2026-11-30, 한국은행 경제통계시스템). 회사 신용도에 따라 금리는 크게 다릅니다.</p>
+    <div class="bar"><button type="button" id="reset">예시 값으로 되돌리기</button><span class="ratenote" id="resetNote" aria-live="polite"></span></div>
+  </section>
+
+  <section class="flowbox" aria-labelledby="flowH">
+    <h2 id="flowH">앞으로 5년 현금흐름</h2>
+    <div class="scroll"><table class="flow" id="flow"></table></div>
+    <p class="tnote" id="flowNote" style="margin:0"></p>
+  </section>
+
+  <section class="gridbox" aria-labelledby="gridH">
+    <h2 id="gridH">두 가지가 함께 오면</h2>
+    <div class="scroll"><table class="grid" id="grid"></table></div>
+    <div class="legend">
+      <span><i class="h"></i><span id="legendHit">기준 배수(1배) 아래인 조합: 그해 번 돈보다 갚을 돈이 많음</span></span>
+      <span><i class="b"></i>지금</span>
+    </div>
+    <p class="tnote" style="margin:0">칸의 숫자는 원리금 감당 배수(번 돈 ÷ 이자와 원금)이고, 만기까지 가장 낮은 해의 값입니다. 금리는 모든 빚에 같이 더합니다.</p>
+  </section>
+
+  <details class="tbl">
+    <summary>만기 때 부동산 값에 따라</summary>
+    <div class="scroll"><table class="list" id="refi"></table></div>
+    <p class="tnote" id="refiNote"></p>
+  </details>
+
+
+  <section aria-labelledby="howH">
+    <h2 id="howH">숫자 넣는 법</h2>
+    <ul class="notes">
+      <li><b>1년에 남기는 현금</b>: 손익계산서의 영업이익 + 감가상각비 - 법인세 - 해마다 드는 설비투자로 어림합니다. 현금흐름표가 있으면 '영업활동 현금흐름'에서 설비투자를 빼고, 이자를 영업활동에서 냈으면 그 금액(줄이 따로 없으면 손익계산서 이자비용)을 더합니다.</li>
+      <li><b>지금 빚</b>: 재무상태표의 단기차입금, 유동성장기부채, 장기차입금, 사채를 더합니다. 부동산 값 중 대출 아닌 몫을 다른 대출로 마련하면 그 금액도 더합니다. 금리는 감사보고서 주석의 차입금 표에 나오고, 감사보고서가 없으면 1년 이자비용 ÷ 차입금 잔액으로 어림합니다.</li>
+      <li><b>부동산이 벌어 주는 돈</b>: 임대료에서 관리비·재산세 같은 비용을 뺀 순수입. 회사가 쓸 사옥이면 지금 내는 임차료에서 새로 드는 재산세·관리비를 뺀 금액이고, 지금 임차료를 내지 않으면 0입니다. 사무실 임차를 리스부채로 잡는 회사(K-IFRS)는 리스료의 원금 몫이 재무활동 현금흐름에 들어가 영업활동 현금흐름에서 빠지지 않으므로, 1년 현금에서 지금 내는 리스료를 먼저 빼고 넣습니다.</li>
+      <li><b>대출 비율</b>: 은행이 부동산 값의 몇 %까지 빌려주는지(담보인정비율). 만기 때 이 비율이나 부동산 값이 바뀌면 다시 빌릴 수 있는 돈도 바뀝니다.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="asmH">
+    <h2 id="asmH">계산 가정</h2>
+    <ul class="notes">
+      <li>1년 단위로 새 대출 만기까지 계산합니다. 번 돈 = 1년 현금 + 부동산 수입, 갚을 돈 = 이자 + 원금 상환.</li>
+      <li>만기에 한 번에 갚는 원금은 그해 갚을 돈에 넣지 않고, 만기에 다시 빌린다고 봅니다. 다시 빌릴 수 있는지는 ③에서 따로 봅니다.</li>
+      <li>①은 부동산 수입은 그대로 두고 본업 현금만 줄입니다. 매출이 아니라 남기는 현금 기준이라, 고정비가 있으면 매출이 줄 때 남기는 현금은 그보다 크게 줄어듭니다. 부동산 수입이 줄 것 같으면 그 칸을 줄여서 봅니다.</li>
+      <li>②는 모든 빚이 변동금리라고 보고 금리 상승을 바로 이자에 반영합니다. 고정금리 빚이 있으면 실제 선은 이보다 넓습니다.</li>
+      <li>③의 '모은 현금'은 본업 현금·금리가 그대로이고 남는 현금을 배당이나 투자 없이 모두 쌓아 둔다고 본 값이라 넉넉하게 나옵니다. 만기 전에 쌓인 현금이 0 아래로 내려가는 해가 있으면 ③은 선을 내지 않습니다. 다시 빌릴 때 금리 변화는 ②로 봅니다.</li>
+      <li>세 칸의 %는 소수 첫째 자리 아래를 버려서 보입니다. 이자에 따른 법인세 절감, 부동산 취득세 같은 부대비용은 넣지 않았습니다.</li>
+    </ul>
+  </section>
+
+  <footer class="foot">
+    <span>학습용 계산이며 투자·대출·신용 판단이 아닙니다. 실제 대출 조건은 금융회사와 약정서마다 다릅니다.</span>
+    <span>개인이 만든 비공식 계산 도구입니다. 넣은 값은 이 기기의 브라우저에만 저장되고 어디로도 보내지 않습니다.</span>
+    <span><a href="https://github.com/henmoogi/debt-maginot">소스 보기(GitHub)</a></span>
+  </footer>
+</div>
+
+<script>
+(function(){
+var $ = function(id){ return document.getElementById(id); };
+var KEY = 'debtline-corp-v1';
+var EXAMPLE = { cash:'15', debt:'50', debtRate:'4.6', price:'150', ltv:'60', loanRate:'4.6', rent:'4.5',
+  term:'5', amort:'0', debtRepay:'5', ltvT:'', keep:'0', line:'1.0' };
+var FIELDS = Object.keys(EXAMPLE);
+var XS = [0, .1, .2, .3, .4, .5], DRS = [0, .01, .02, .03, .04], RMAX = 0.2;
+
+function raw(id){ var v = ($(id).value || '').replace(/,/g, '').trim(); if (v === '' || v === '.') return NaN; var n = parseFloat(v); return isFinite(n) ? n : NaN; }
+function val(id, d){ var n = raw(id); return isNaN(n) ? d : n; }
+function clamp(v, a, b){ return Math.min(b, Math.max(a, v)); }
+
+function params(){
+  var p = {
+    C: Math.max(0, val('cash', 0)), D0: Math.max(0, val('debt', 0)), r0: Math.max(0, val('debtRate', 0)) / 100,
+    P: Math.max(0, val('price', 0)), LTV: clamp(val('ltv', 0), 0, 100) / 100, r1: Math.max(0, val('loanRate', 0)) / 100,
+    R: Math.max(0, val('rent', 0)), T: clamp(Math.round(val('term', 5)), 1, 40), N: clamp(Math.round(val('amort', 0)), 0, 60),
+    A0: Math.max(0, val('debtRepay', 0)), M: Math.max(0, val('keep', 0)), k: val('line', 1) > 0 ? val('line', 1) : 1
+  };
+  var lt = raw('ltvT'); p.LTVT = isNaN(lt) ? p.LTV : clamp(lt, 0, 100) / 100;
+  p.L = p.P * p.LTV;
+  return p;
+}
+
+// 해마다 표. x = 본업 현금 감소율, dr = 모든 금리에 더하는 폭
+function schedule(p, x, dr){
+  x = x || 0; dr = dr || 0;
+  var C = p.C * (1 - x), R = p.R, r0 = p.r0 + dr, r1 = p.r1 + dr, rows = [];
+  var oldBal = p.D0, newBal = p.L, pay = 0;
+  if (p.N > 0) pay = r1 > 0 ? p.L * r1 / (1 - Math.pow(1 + r1, -p.N)) : p.L / p.N;
+  for (var t = 1; t <= p.T; t++){
+    var oi = oldBal * r0, op = Math.min(p.A0, oldBal), ni = newBal * r1;
+    var np = p.N > 0 ? Math.min(Math.max(pay - ni, 0), newBal) : 0;
+    var ds = oi + op + ni + np, inn = C + R;
+    rows.push({ t: t, inn: inn, int: oi + ni, prin: op + np, ds: ds,
+      dscr: ds > 0 ? inn / ds : Infinity, icr: oi + ni > 0 ? inn / (oi + ni) : Infinity,
+      free: inn - ds, newEnd: newBal - np });
+    oldBal -= op; newBal -= np;
+  }
+  return rows;
+}
+function minDscr(p, x, dr){ return schedule(p, x, dr).reduce(function(m, r){ return Math.min(m, r.dscr); }, Infinity); }
+
+function breakCash(p){
+  if (!(p.C > 0)) return null;
+  return schedule(p).reduce(function(m, r){ return Math.min(m, (r.inn - p.k * r.ds) / p.C); }, Infinity);
+}
+function breakRate(p){
+  if (minDscr(p, 0, 0) < p.k) return 0;
+  if (minDscr(p, 0, RMAX) >= p.k) return Infinity;
+  var lo = 0, hi = RMAX;
+  for (var i = 0; i < 60; i++){ var mid = (lo + hi) / 2; if (minDscr(p, 0, mid) >= p.k) lo = mid; else hi = mid; }
+  return lo;
+}
+function refi(p, rows){
+  var B = rows[rows.length - 1].newEnd;
+  if (!(B > 1e-9)) return null;
+  // 해마다 쌓인 현금(남은 회사 현금 + 남는 현금 누적)의 가장 낮은 값
+  var acc = p.M, minAcc = Infinity, minYear = 0;
+  rows.forEach(function(r){ acc += r.free; if (acc < minAcc){ minAcc = acc; minYear = r.t; } });
+  var cashT = acc, cap = p.LTVT * p.P;
+  var first = cap > 0 ? Math.max(0, 1 - B / cap) : 0;
+  var dStar = cap > 0 ? 1 - (B - cashT) / cap : (cashT >= B ? 1 : 0);
+  return { B: B, cashT: cashT, cap: cap, first: clamp(first, 0, 1), dStar: clamp(dStar, 0, 1),
+    short: minAcc < 0, minAcc: minAcc, minYear: minYear,
+    allOk: cashT >= B, noneOk: cap > 0 ? B - cashT > cap : cashT < B };
+}
+
+// 표시
+function eok(n){ if (!isFinite(n)) return '-'; var v = Math.round(n * 10) / 10; if (v === 0) v = 0; return v.toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '억'; }
+function d1(v){ return v.toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+function pct(x){ return d1(Math.round(x * 1000) / 10) + '%'; }
+// 마지노선은 넘지 않게 소수 첫째 자리 아래를 버림
+function pctDown(x){ return d1(Math.floor(x * 1000 + 1e-9) / 10) + '%'; }
+function ppDown(x){ return d1(Math.floor(x * 1000 + 1e-9) / 10) + '%p'; }
+function mult(v){ return isFinite(v) ? (Math.round(v * 100) / 100).toFixed(2) + '배' : '갚을 돈 없음'; }
+function yrs(v){ return isFinite(v) ? (Math.round(v * 10) / 10).toFixed(1) : '-'; }
+function set(id, html){ $(id).innerHTML = html; }
+
+function render(){
+  var p = params(), rows = schedule(p), kTxt = (Math.round(p.k * 100) / 100) + '배';
+  var worst = rows.reduce(function(a, r){ return r.dscr < a.dscr ? r : a; }, rows[0]);
+  var firstRow = rows[0];
+  var sr = [];
+
+  // 입력 옆 계산
+  $('ltvOut').textContent = p.P > 0 ? '새 대출 ' + eok(p.L) + ' · 나머지 ' + eok(p.P - p.L) + '은 따로 마련' + (p.C > 0 ? '(1년 현금 ' + yrs((p.P - p.L) / p.C) + '년치)' : '') : '';
+  $('rentOut').textContent = p.P > 0 ? '부동산 값의 ' + pct(p.R / p.P) : '';
+  $('debtOut').textContent = p.D0 > 0 ? (p.A0 > 0 ? '해마다 원금 ' + eok(Math.min(p.A0, p.D0)) + ' 갚는 것으로 계산(자세히에서 바꿈)' : '원금은 만기마다 다시 빌린다고 계산(자세히에서 바꿈)') : '';
+  var sameTxt = p.k === 1 ? '그해 번 돈과 갚을 돈(이자+원금 상환)이 같아집니다.' : '번 돈이 갚을 돈의 ' + kTxt + '로 내려옵니다.';
+  var noPay = rows.every(function(r){ return r.ds === 0; });
+
+  // ①
+  var x = breakCash(p);
+  if (noPay){ set('l1', '-'); set('l1then', '갚을 돈이 없습니다.'); set('l1sub', ''); }
+  else if (x === null){ set('l1', '-'); set('l1then', '1년 현금을 넣어 주세요.'); set('l1sub', ''); }
+  else if (x < 0){ set('l1', '지금도'); set('l1then', '기준 배수(' + kTxt + ') 아래입니다.'); set('l1sub', '가장 낮은 해 ' + worst.t + '년 차 ' + mult(worst.dscr)); sr.push('본업 현금: 지금도 기준 아래'); }
+  else if (x >= 1){ set('l1', '100%<small>줄어도</small>'); set('l1then', '부동산 수입만으로 기준 배수 위입니다.'); set('l1sub', ''); sr.push('본업 현금이 모두 없어져도 기준 위'); }
+  else {
+    set('l1', pctDown(x) + '<small>줄면</small>');
+    set('l1then', sameTxt);
+    set('l1sub', '남기는 현금 ' + eok(p.C) + ' → ' + eok(p.C * (1 - x)) + '(매출 기준 아님). 부동산 수입은 그대로 둠');
+    sr.push('본업 현금 ' + pctDown(x) + ' 감소');
+  }
+
+  // ②
+  var dr = noPay ? null : breakRate(p);
+  if (dr === null){ set('l2', '-'); set('l2then', '갚을 돈이 없습니다.'); set('l2sub', ''); }
+  else if (dr === 0){ set('l2', '지금도'); set('l2then', '기준 배수(' + kTxt + ') 아래입니다.'); set('l2sub', ''); }
+  else if (dr === Infinity){ set('l2', '+20%p<small>올라도</small>'); set('l2then', '기준 배수 위입니다.'); set('l2sub', ''); sr.push('금리 20%p 넘게 올라도 기준 위'); }
+  else {
+    set('l2', '+' + ppDown(dr) + '<small>오르면</small>');
+    set('l2then', sameTxt);
+    var drShown = Math.floor(dr * 1000 + 1e-9) / 1000; // 큰 숫자에 보인 버림 값과 덧셈이 맞게
+    set('l2sub', '지금 빚 ' + d1(Math.round((p.r0 + drShown) * 1000) / 10) + '%, 새 대출 ' + d1(Math.round((p.r1 + drShown) * 1000) / 10) + '%가 되는 셈. 모든 빚이 변동금리라고 봄');
+    sr.push('금리 ' + ppDown(dr) + ' 상승');
+  }
+
+  // ③
+  var rf = refi(p, rows), cond = '본업 현금·금리가 그대로이고 배당·투자 없이 모았을 때';
+  if (!rf){ set('l3', '해당 없음'); set('l3then', '만기에 남는 원금이 없습니다.'); set('l3sub', p.L > 0 ? '나눠 갚는 기간이 만기보다 짧거나 같을 때' : '새 대출이 없을 때'); }
+  else if (rf.short){ set('l3', '만기 전에'); set('l3then', '쌓인 현금이 모자랍니다.'); set('l3sub', rf.minYear + '년 차 쌓인 현금 ' + eok(rf.minAcc) + '(남은 회사 현금 포함). 아래 현금흐름 표 참고'); sr.push('만기 전에 쌓인 현금 부족'); }
+  else if (rf.allOk){ set('l3', '100%<small>떨어져도</small>'); set('l3then', '모은 현금으로 남은 원금을 갚을 수 있습니다.'); set('l3sub', p.T + '년 뒤 남은 원금 ' + eok(rf.B) + ', 모은 현금 ' + eok(rf.cashT) + '. ' + cond); sr.push('만기 부동산 값이 0이 되어도 모은 현금으로 상환 가능'); }
+  else if (rf.noneOk){ set('l3', '값이 그대로여도'); set('l3then', '모은 현금으로 다 못 채웁니다.'); set('l3sub', p.T + '년 뒤 남은 원금 ' + eok(rf.B) + ', 그때 빌릴 수 있는 돈 ' + eok(rf.cap) + ', 모은 현금 ' + eok(rf.cashT)); sr.push('만기 부동산 값이 그대로여도 부족'); }
+  else {
+    var need10 = Math.max(0, rf.B - rf.cap * 0.9);
+    set('l3', pctDown(rf.dStar) + '<small>넘게 떨어지면</small>');
+    set('l3then', (p.M > 0 ? '남은 회사 현금과 ' + p.T + '년간 남는 현금을 합친 ' : p.T + '년간 남는 현금을 다 모은 ') + eok(rf.cashT) + '으로도 못 채웁니다.');
+    set('l3sub', (rf.first > 0 ? '값이 ' + pct(rf.first) + ' 넘게 떨어지면 회사가 채울 돈이 생김' : '값이 10% 떨어지면 회사가 채울 돈 ' + eok(need10)) + '. ' + cond);
+    sr.push('만기 부동산 값 ' + pctDown(rf.dStar) + ' 하락');
+  }
+  $('srSum').textContent = '마지노선: ' + sr.join(', ');
+
+  // 지금 숫자
+  var debtAll = p.D0 + p.L;
+  $('now').innerHTML =
+    '<span>원리금 감당 <b>' + mult(firstRow.dscr) + '</b></span>' +
+    '<span>이자 감당 <b>' + mult(firstRow.icr) + '</b></span>' +
+    '<span>빚 ' + eok(debtAll) + ' = 1년 현금의 <b>' + (p.C > 0 ? yrs(debtAll / p.C) + '배' : '-') + '</b></span>' +
+    (rf ? '<span>' + (rf.B < p.L - 1e-9 ? '새 대출의 남은 원금 ' : '새 대출 원금 ') + eok(rf.B) + '은 만기에 다시 빌림(배수에 없음)</span>' : '');
+
+  // 격자
+  $('legendHit').textContent = '기준 배수(' + kTxt + ') 아래인 조합' + (p.k === 1 ? ': 그해 번 돈보다 갚을 돈이 많음' : '');
+  var h = '<thead><tr><th scope="col"><span class="wide">본업 현금 ＼ 금리</span><span class="narrow">현금＼금리</span></th>';
+  DRS.forEach(function(d){ h += '<th scope="col">+' + Math.round(d * 100) + '%p</th>'; });
+  h += '</tr></thead><tbody>';
+  XS.forEach(function(xx){
+    h += '<tr><th scope="row">' + (xx === 0 ? '그대로' : '-' + Math.round(xx * 100) + '%') + '</th>';
+    DRS.forEach(function(d){
+      var v = minDscr(p, xx, d), cls = [];
+      if (v < p.k) cls.push('hit');
+      if (xx === 0 && d === 0) cls.push('base');
+      h += '<td' + (cls.length ? ' class="' + cls.join(' ') + '"' : '') + '>' + (isFinite(v) ? v.toFixed(2) : '-') + '</td>';
+    });
+    h += '</tr>';
+  });
+  $('grid').innerHTML = h + '</tbody>';
+
+  // 만기 표
+  if (!rf){
+    $('refi').innerHTML = '';
+    $('refiNote').textContent = '만기에 남는 원금이 없어 다시 빌릴 일이 없습니다.';
+  } else {
+    var t = '<thead><tr><th scope="col">값 변화</th><th scope="col">부동산 값</th><th scope="col">그때 빌릴 수 있는 돈</th><th scope="col">회사가 채울 돈</th><th scope="col">채우고 남는 현금</th></tr></thead><tbody>';
+    [0, .1, .2, .3, .4, .5].forEach(function(d){
+      var cap = rf.cap * (1 - d), need = Math.max(0, rf.B - cap), left = rf.cashT - need;
+      t += '<tr><td>' + (d === 0 ? '그대로' : '-' + Math.round(d * 100) + '%') + '</td><td>' + eok(p.P * (1 - d)) + '</td><td>' + eok(cap) + '</td><td>' + eok(need) + '</td><td' + (left < 0 ? ' class="short"' : '') + '>' + eok(left) + '</td></tr>';
+    });
+    $('refi').innerHTML = t + '</tbody>';
+    $('refiNote').textContent = p.T + '년 뒤 남은 새 대출 원금 ' + eok(rf.B) + '. 그때 빌릴 수 있는 돈 = 그때 부동산 값 × 인정 대출 비율 ' + pct(p.LTVT) + '. 모은 현금 ' + eok(rf.cashT) + ' = 남은 회사 현금 ' + eok(p.M) + ' + 해마다 남는 현금의 합(' + cond + ').' +
+      (rf.short ? ' ' + rf.minYear + '년 차에 쌓인 현금이 ' + eok(rf.minAcc) + '까지 내려가 위 ③ 칸은 선을 내지 않습니다.' : '');
+  }
+
+  // 현금흐름 추정표(연도가 가로). 들어오는 돈은 +, 나가는 돈은 -
+  $('flowH').textContent = '앞으로 ' + p.T + '년 현금흐름';
+  var n1 = function(v){ var z = Math.round(v * 10) / 10; if (z === 0) z = 0; return d1(z); };
+  var cell = function(v, neg){ return '<td' + (neg ? ' class="neg"' : '') + '>' + v + '</td>'; };
+  var line = function(name, cls, f){ var s = '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row">' + name + '</th>'; rows.forEach(function(r, i){ s += f(r, i); }); return s + '</tr>'; };
+  var accs = [], acc = p.M;
+  rows.forEach(function(r){ acc += r.free; accs.push(acc); });
+  var f = '<thead><tr><th scope="col">억 원</th>';
+  rows.forEach(function(r){ f += '<th scope="col">' + r.t + '년<span class="wide"> 차</span></th>'; });
+  f += '</tr></thead><tbody>' +
+    line('영업현금흐름', '', function(){ return cell(n1(p.C)); }) +
+    line('부동산 수입', '', function(){ return cell(n1(p.R)); }) +
+    line('이자', '', function(r){ return cell(n1(-r.int)); }) +
+    line('원금 상환', '', function(r){ return cell(n1(-r.prin)); }) +
+    line('남는 현금', 'sum', function(r){ return cell(n1(r.free), r.free < -0.05); }) +
+    line('쌓인 현금', 'sub', function(r, i){ return cell(n1(accs[i]), accs[i] < -0.05); }) +
+    line('원리금 감당(배)', 'sub', function(r){ return cell(isFinite(r.dscr) ? r.dscr.toFixed(2) : '-', r.dscr < p.k); });
+  $('flow').innerHTML = f + '</tbody>';
+  $('flowNote').textContent = '영업현금흐름은 위에 넣은 1년에 남기는 현금(이자 내기 전)이고 해마다 같다고 봅니다. 이자와 원금 상환은 나가는 돈이라 -로 적었습니다. 쌓인 현금은 남은 회사 현금 ' + eok(p.M) + '에서 시작합니다.' +
+    (rf ? ' ' + p.T + '년 차 끝에 만기가 오는 새 대출 ' + (rf.B < p.L - 1e-9 ? '남은 ' : '') + '원금 ' + eok(rf.B) + '은 다시 빌린다고 보고 표에 넣지 않았습니다(③ 참고).' : '');
+}
+
+// 쉼표를 넣으며 커서 자리 유지(소수점 허용)
+function formatNum(el){
+  var start = el.selectionStart || 0;
+  var keyBefore = el.value.slice(0, start).replace(/[^0-9.]/g, '').length;
+  var v = el.value.replace(/[^0-9.]/g, '');
+  var dot = v.indexOf('.');
+  var ip = dot < 0 ? v : v.slice(0, dot), fp = dot < 0 ? '' : v.slice(dot + 1).replace(/\./g, '');
+  ip = ip.replace(/^0+(?=\d)/, '');
+  var fmt = (ip === '' ? '' : Number(ip).toLocaleString('ko-KR')) + (dot < 0 ? '' : '.' + fp);
+  el.value = fmt;
+  var pos = 0, seen = 0;
+  while (pos < fmt.length && seen < keyBefore){ if (/[0-9.]/.test(fmt[pos])) seen++; pos++; }
+  try { el.setSelectionRange(pos, pos); } catch (e) {}
+}
+function save(){ var o = {}; FIELDS.forEach(function(k){ o[k] = $(k).value; }); try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} }
+function apply(o){ FIELDS.forEach(function(k){ $(k).value = (o && o[k] != null) ? o[k] : EXAMPLE[k]; }); }
+function load(){ var s = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; } apply(s && typeof s === 'object' ? s : EXAMPLE); }
+
+// 칸 설명(small)을 라벨 밖으로 빼고 aria-describedby로 연결
+document.querySelectorAll('.row > label').forEach(function(lab){
+  var sm = lab.querySelectorAll('small, .calc'); if (!sm.length) return;
+  var box = document.createElement('div');
+  lab.parentNode.insertBefore(box, lab); box.appendChild(lab);
+  var ids = [];
+  Array.prototype.forEach.call(sm, function(s, i){ if (!s.id) s.id = 'd-' + lab.htmlFor + '-' + i; ids.push(s.id); box.appendChild(s); });
+  var ctl = $(lab.htmlFor); if (ctl) ctl.setAttribute('aria-describedby', ids.join(' '));
+});
+// 칸을 벗어날 때 계산에 쓴 값으로 칸을 맞춤(범위 밖·소수 년 수 등)
+var FIX = {
+  term: function(v){ return String(clamp(Math.round(v), 1, 40)); },
+  amort: function(v){ return String(clamp(Math.round(v), 0, 60)); },
+  ltv: function(v){ return String(clamp(v, 0, 100)); },
+  ltvT: function(v){ return String(clamp(v, 0, 100)); },
+  line: function(v){ return v > 0 ? String(v) : '1.0'; }
+};
+document.querySelectorAll('input[data-num]').forEach(function(el){
+  el.addEventListener('input', function(){ formatNum(el); render(); save(); });
+  if (FIX[el.id]) el.addEventListener('change', function(){
+    var v = raw(el.id); if (isNaN(v)) return;
+    var f = FIX[el.id](v); if (f !== String(v)){ el.value = f; render(); save(); }
+  });
+});
+// 되돌리기는 두 번 눌러야 실행(넣은 값이 지워지므로)
+var armed = null;
+$('reset').addEventListener('click', function(){
+  if (!armed){
+    $('resetNote').textContent = '한 번 더 누르면 넣은 값이 지워지고 예시로 돌아갑니다.';
+    armed = setTimeout(function(){ armed = null; $('resetNote').textContent = ''; }, 4000);
+    return;
+  }
+  clearTimeout(armed); armed = null; $('resetNote').textContent = '예시 값으로 되돌렸습니다.';
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  apply(EXAMPLE); render();
+});
+
+load();
+render();
+})();
+</script>
+</body>
+</html>
